@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duels — a lane-duel card battler</title>
+<meta name="description" content="Emberfall Duels: summon ember spirits, frost wardens and thorn beasts across three lanes and out-duel the Ashen Warlord. A complete card battler in vanilla JS.">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- ======================= TITLE SCREEN ======================= -->
+  <section id="title-screen" class="screen">
+    <div class="title-backdrop" aria-hidden="true">
+      <div class="ember-field" id="ember-field"></div>
+      <div class="title-fan" id="title-fan"></div>
+    </div>
+    <div class="title-panel">
+      <div class="title-crest" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="92" height="92">
+          <defs>
+            <linearGradient id="crest-flame" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stop-color="#ff5a1f"/>
+              <stop offset=".55" stop-color="#ffb02e"/>
+              <stop offset="1" stop-color="#ffe9a8"/>
+            </linearGradient>
+          </defs>
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#c9973f" stroke-width="2.5"/>
+          <circle cx="60" cy="60" r="47" fill="rgba(20,10,6,.55)" stroke="rgba(201,151,63,.45)" stroke-width="1"/>
+          <path d="M60 14 C70 34 88 44 88 68 a28 28 0 1 1 -56 0 C32 44 50 34 60 14 Z" fill="url(#crest-flame)"/>
+          <path d="M60 44 C66 56 74 60 74 72 a14 14 0 1 1 -28 0 C46 60 54 56 60 44 Z" fill="#7a2405" opacity=".85"/>
+        </svg>
+      </div>
+      <h1 class="game-title">EMBERFALL<span>DUELS</span></h1>
+      <p class="tagline">Three lanes. One warlord. Every ember counts.</p>
+
+      <div class="difficulty-row" role="radiogroup" aria-label="Difficulty">
+        <button class="diff-btn" data-diff="casual" role="radio" aria-checked="false">
+          <strong>Casual</strong><small>Warlord · 18 life · loose play</small>
+        </button>
+        <button class="diff-btn selected" data-diff="duelist" role="radio" aria-checked="true">
+          <strong>Duelist</strong><small>Warlord · 24 life · sharp trades</small>
+        </button>
+        <button class="diff-btn" data-diff="warlord" role="radio" aria-checked="false">
+          <strong>Warlord</strong><small>Warlord · 30 life · ruthless</small>
+        </button>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-play" class="btn btn-primary btn-big">⚔&nbsp; Begin the Duel</button>
+        <button id="btn-how" class="btn btn-ghost btn-big">How to Play</button>
+        <button id="btn-sound-title" class="btn btn-ghost btn-big" aria-pressed="true">Sound: On</button>
+      </div>
+      <p class="title-foot">Mouse or keyboard · 1–7 pick a card · ←/→ choose lane · Enter play · Space end turn · Esc pause</p>
+    </div>
+
+    <div id="howto" class="overlay hidden" role="dialog" aria-label="How to play">
+      <div class="overlay-card howto-card">
+        <h2>How to Play</h2>
+        <div class="howto-grid">
+          <div>
+            <h3>The Duel</h3>
+            <p>You and the Ashen Warlord each guard a life total across <b>three lanes</b>. Reduce the Warlord to <b>0 life</b> before he does the same to you.</p>
+            <p>Each round your <b>energy</b> refills and grows by 1 (up to 10). Spend it to play cards from your hand. You draw a card at the start of your turn.</p>
+          </div>
+          <div>
+            <h3>Creatures &amp; Lanes</h3>
+            <p>Play a creature into an <b>empty lane</b> on your side. On later turns, click a ready creature to attack: it strikes the enemy creature in its lane, or the Warlord himself if that lane is empty. Defenders strike back.</p>
+            <p>Spells need a target — click a glowing creature or portrait after choosing the spell.</p>
+          </div>
+          <div>
+            <h3>Keywords</h3>
+            <ul class="keyword-list">
+              <li><b>Guard</b> — enemy face attacks are redirected to this creature.</li>
+              <li><b>Swift</b> — can attack the turn it is played.</li>
+              <li><b>Drain</b> — damage it deals heals your hero.</li>
+              <li><b>Splash</b> — also deals 1 to creatures in adjacent lanes.</li>
+              <li><b>Shield</b> — ignores the first damage it would take.</li>
+              <li><b>Rage</b> — gains +2 Attack after surviving damage.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Controls</h3>
+            <ul class="keyword-list">
+              <li><b>Click</b> a hand card, then a lane or target.</li>
+              <li><b>1–7</b> select card · <b>←/→</b> lane · <b>Enter</b> confirm.</li>
+              <li><b>Space</b> end turn · <b>Esc</b> cancel / pause.</li>
+            </ul>
+          </div>
+        </div>
+        <button id="btn-how-close" class="btn btn-primary">To the Table</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= DUEL TABLE ======================= -->
+  <section id="table-screen" class="screen hidden">
+    <div class="table-felt" aria-hidden="true"></div>
+    <div id="particle-layer" aria-hidden="true"></div>
+
+    <!-- Opponent bar -->
+    <header class="hero-bar hero-bar-opp">
+      <div class="hero-portrait portrait-opp" id="opp-portrait" title="The Ashen Warlord">
+        <svg viewBox="0 0 100 100" class="portrait-svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="opp-bg" cx=".5" cy=".35" r=".85">
+              <stop offset="0" stop-color="#5a1e3c"/><stop offset="1" stop-color="#160a18"/>
+            </radialGradient>
+            <linearGradient id="opp-horn" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0" stop-color="#3a2b20"/><stop offset="1" stop-color="#c9a86a"/>
+            </linearGradient>
+          </defs>
+          <rect width="100" height="100" fill="url(#opp-bg)"/>
+          <path d="M18 34 C8 22 6 8 12 2 C20 14 28 20 34 24 Z" fill="url(#opp-horn)"/>
+          <path d="M82 34 C92 22 94 8 88 2 C80 14 72 20 66 24 Z" fill="url(#opp-horn)"/>
+          <path d="M28 96 C30 66 38 40 50 38 C62 40 70 66 72 96 Z" fill="#241226"/>
+          <ellipse cx="50" cy="46" rx="17" ry="20" fill="#8a5a44"/>
+          <path d="M33 44 C34 28 66 28 67 44 C60 34 40 34 33 44 Z" fill="#1c0f1e"/>
+          <circle cx="43" cy="48" r="2.6" fill="#ffcf4d"/>
+          <circle cx="57" cy="48" r="2.6" fill="#ffcf4d"/>
+          <path d="M42 62 C47 66 53 66 58 62 L55 70 C52 72 48 72 45 70 Z" fill="#2a1a12"/>
+          <path d="M30 96 L38 74 L50 82 L62 74 L70 96 Z" fill="#3d1530"/>
+          <circle cx="50" cy="88" r="4" fill="#ff5a1f"/>
+        </svg>
+        <div class="life-orb" id="opp-life">24</div>
+      </div>
+      <div class="hero-meta">
+        <div class="hero-name">The Ashen Warlord</div>
+        <div class="energy-row" id="opp-energy" aria-label="Opponent energy"></div>
+      </div>
+      <div class="opp-hand" id="opp-hand" aria-label="Opponent hand"></div>
+      <div class="pile-group">
+        <div class="pile pile-deck" id="opp-deck"><span class="pile-count" id="opp-deck-count">20</span><small>Deck</small></div>
+        <div class="pile pile-discard" id="opp-discard"><span class="pile-count" id="opp-discard-count">0</span><small>Spent</small></div>
+      </div>
+    </header>
+
+    <!-- Lanes -->
+    <main id="lanes" aria-label="Battle lanes"></main>
+
+    <!-- Center strip: round, banner, log -->
+    <div id="center-strip">
+      <div id="round-indicator">Round 1</div>
+      <div id="event-banner" class="hidden"></div>
+      <div id="combat-log" aria-live="polite"></div>
+    </div>
+
+    <!-- Player bar -->
+    <footer class="hero-bar hero-bar-player">
+      <div class="hero-portrait portrait-player" id="player-portrait" title="You, the Embercaller">
+        <svg viewBox="0 0 100 100" class="portrait-svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="pl-bg" cx=".5" cy=".35" r=".85">
+              <stop offset="0" stop-color="#1d4a5a"/><stop offset="1" stop-color="#08141c"/>
+            </radialGradient>
+            <linearGradient id="pl-cloak" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1f6f6b"/><stop offset="1" stop-color="#0d2f33"/>
+            </linearGradient>
+          </defs>
+          <rect width="100" height="100" fill="url(#pl-bg)"/>
+          <path d="M24 100 C26 68 34 44 50 42 C66 44 74 68 76 100 Z" fill="url(#pl-cloak)"/>
+          <ellipse cx="50" cy="46" rx="16" ry="19" fill="#d9a06b"/>
+          <path d="M34 44 C34 26 66 26 66 44 C62 32 38 32 34 44 Z" fill="#14343a"/>
+          <path d="M34 40 C30 58 32 70 36 78 L42 62 Z" fill="#14343a"/>
+          <path d="M66 40 C70 58 68 70 64 78 L58 62 Z" fill="#14343a"/>
+          <circle cx="44" cy="48" r="2.4" fill="#12303a"/>
+          <circle cx="56" cy="48" r="2.4" fill="#12303a"/>
+          <path d="M44 60 C48 63 52 63 56 60" stroke="#8a5a34" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+          <path d="M50 70 C54 78 58 80 58 86 a8 8 0 1 1 -16 0 C42 80 46 78 50 70 Z" fill="#ffb02e"/>
+        </svg>
+        <div class="life-orb" id="player-life">24</div>
+      </div>
+      <div class="hero-meta">
+        <div class="hero-name">You · Embercaller</div>
+        <div class="energy-row" id="player-energy" aria-label="Your energy"></div>
+        <div class="hero-buttons">
+          <button id="btn-end-turn" class="btn btn-primary">End Turn ⏭</button>
+          <button id="btn-pause" class="btn btn-ghost btn-small">Pause</button>
+          <button id="btn-sound" class="btn btn-ghost btn-small" aria-pressed="true">Sound: On</button>
+          <button id="btn-concede" class="btn btn-danger btn-small">Concede</button>
+        </div>
+      </div>
+      <div id="player-hand" aria-label="Your hand"></div>
+      <div class="pile-group">
+        <div class="pile pile-deck" id="player-deck"><span class="pile-count" id="player-deck-count">20</span><small>Deck</small></div>
+        <div class="pile pile-discard" id="player-discard"><span class="pile-count" id="player-discard-count">0</span><small>Spent</small></div>
+      </div>
+    </footer>
+
+    <div id="hint-bar">Your turn — play cards, then click a ready creature to attack.</div>
+
+    <!-- Pause overlay -->
+    <div id="pause-overlay" class="overlay hidden" role="dialog" aria-label="Paused">
+      <div class="overlay-card">
+        <h2>Paused</h2>
+        <p class="overlay-sub">The embers wait for no one — except you, briefly.</p>
+        <div class="overlay-actions">
+          <button id="btn-resume" class="btn btn-primary btn-big">Resume Duel</button>
+          <button id="btn-restart" class="btn btn-ghost btn-big">Restart Duel</button>
+          <button id="btn-quit-title" class="btn btn-ghost btn-big">Abandon to Title</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End overlay -->
+    <div id="end-overlay" class="overlay hidden" role="dialog" aria-label="Duel result">
+      <div class="overlay-card end-card">
+        <div id="end-crest" aria-hidden="true"></div>
+        <h2 id="end-title">Victory</h2>
+        <p id="end-flavor" class="overlay-sub"></p>
+        <div id="end-stats" class="end-stats"></div>
+        <div class="overlay-actions">
+          <button id="btn-again" class="btn btn-primary btn-big">Duel Again</button>
+          <button id="btn-end-title" class="btn btn-ghost btn-big">Back to Title</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="src/cards.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
